@@ -120,7 +120,7 @@ function extractAddresses(
   return addresses;
 }
 
-function extractMunicipality(label: string): {
+export function extractMunicipality(label: string): {
   municipality: string | null;
   remainder: string;
 } {
@@ -181,7 +181,7 @@ function extractDate($section: Cheerio<Element>): Date | null {
   return date;
 }
 
-function normalizeWhitespace(text: string): string {
+export function normalizeWhitespace(text: string): string {
   return text
     .split('\n')
     .map((line) => line.replace(/\s+/g, ' ').trim())
