@@ -57,7 +57,7 @@ These parts live only on Apify and cannot be seen from the repository:
 - the schedule;
 - how a new version is built: `apify push` by hand, or automatically from a GitHub branch.
 
-GitHub Actions do not deploy. `ci.yml` runs the checks, `claude-code-review.yml` reviews every pull request, and `claude.yml` answers `@claude` mentions; the last two need the `CLAUDE_CODE_OAUTH_TOKEN` repository secret.
+GitHub Actions do not deploy. `ci.yml` runs the checks, `claude-code-review.yml` reviews every pull request, and `claude.yml` answers `@claude` mentions; `resolve-conflicts.yml` lets Claude resolve the conflicts that a push to `main` causes in open pull requests, using the shared workflow from [claude-workflows](https://github.com/dmitriy-kostianetskiy/claude-workflows) and the rules in [`.claude/merge-conflict-rules.md`](../.claude/merge-conflict-rules.md). The Claude workflows need the `CLAUDE_CODE_OAUTH_TOKEN` repository secret.
 
 ## Known limits
 
