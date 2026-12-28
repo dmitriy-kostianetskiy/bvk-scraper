@@ -9,6 +9,7 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
     "apify": "^3.4.2",
     "axios": "^1.5.0",
     "cheerio": "^1.0.0-rc.12",
@@ -36,6 +37,7 @@
     "lint:fix": "eslint --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "bash -O globstar -c 'npx tsx --test src/**/*.test.ts'"
+    "test": "bash -O globstar -c 'npx tsx --test src/**/*.test.ts'",
+    "import:telegram": "tsx src/import-telegram.ts"
   }
 }

@@ -43,3 +43,31 @@ export const TelegramEnvSchema = z.object({
 });
 
 export type TelegramConfig = z.infer<typeof TelegramEnvSchema>;
+
+const ServiceAccountSchema = z.object({
+  project_id: z.string().min(1),
+  client_email: z.string().min(1),
+  private_key: z.string().min(1),
+});
+
+export const ArchiveEnvSchema = z.object({
+  FIREBASE_SERVICE_ACCOUNT: z
+    .string()
+    .trim()
+    .transform((value, ctx) => {
+      if (!value) {
+        return null;
+      }
+
+      try {
+        return JSON.parse(value) as unknown;
+      } catch {
+        ctx.addIssue('FIREBASE_SERVICE_ACCOUNT must be the JSON key itself.');
+        return z.NEVER;
+      }
+    })
+    .pipe(ServiceAccountSchema.nullable())
+    .optional(),
+});
+
+export type ServiceAccount = z.infer<typeof ServiceAccountSchema>;

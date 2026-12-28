@@ -9,7 +9,8 @@ How it works inside, and what it does not do: [docs/architecture.md](docs/archit
 - Parse [Beogradski Voodovod i Kanalizacija](https://www.bvk.rs/kvarovi-na-mrezi/) HTML and emit structured outage records.
 - Extract street-level addresses from bullet lists, generate Google Maps `https://www.google.com/maps/place/...` links, and avoid duplicating plain text when links are shown.
 - Format HTML-safe Telegram messages with Serbian localization, trimming empty sections automatically.
-- Push results to the default dataset of each Apify run. This is not a permanent archive, see [Storage](docs/architecture.md#storage).
+- Keep every outage in a permanent Firestore archive, if it is set up: [docs/data-model.md](docs/data-model.md).
+- Push results to the default dataset of each Apify run.
 
 ## Requirements
 
@@ -69,11 +70,29 @@ The committed `.envrc` uses `dotenv` so every time you `cd` into the repo, value
 
 The actor fetches the configured URL, parses outages, sends the Telegram summary, and then pushes structured items to `storage/datasets/default`.
 
+### Archive
+
+Optional; without it the bot works as before and only logs that the archive is off.
+
+1. In the [Firebase console](https://console.firebase.google.com) create a project, then a Firestore database in production mode (region `europe-west1`).
+2. Project settings → Service accounts → Generate new private key.
+3. Put the contents of the downloaded file in `FIREBASE_SERVICE_ACCOUNT` of the Actor on Apify, as a secret variable.
+
+To load past outages, export the chat in Telegram Desktop (HTML, no media) and run:
+
+```bash
+npm run import:telegram -- path/to/messages.html --out outages.json   # only look
+npm run import:telegram -- path/to/messages.html --save               # write to the archive
+```
+
+`--save` needs `FIREBASE_SERVICE_ACCOUNT` and can be repeated: it does not create duplicates. Message times are read as Belgrade time.
+
 ### Environment validation
 
 - Environment variables are validated via [Zod v4](https://zod.dev) (`src/config/`).
 - `BVK_URL` is required and must be a non-empty string; the actor exits immediately if it is missing.
 - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are checked only when there are outages to send, after the page has been fetched. If either is missing at that point, the run fails.
+- `FIREBASE_SERVICE_ACCOUNT` may be empty; if set, it must be a valid JSON key, otherwise the run is marked as failed after the message is sent.
 - `TELEGRAM_DRY_RUN` must be either `true` or `false`. When `true`, the actor logs the message but skips talking to the Telegram API.
 
 ## Testing
@@ -123,6 +142,8 @@ src/
   parse-page.ts       # HTML parsing and address extraction
   telegram-message.ts # HTML message formatter with address de-duplication
   telegram.ts         # Telegram delivery
+  archive/            # Permanent archive: snapshots, outages, Telegram import
+  import-telegram.ts  # Loads past outages from a chat export
   config/             # Environment variables and their validation
 docs/architecture.md  # How it works, storage, known limits
 examples/             # A saved BVK page, used by the parser tests
