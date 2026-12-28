@@ -1,17 +1,19 @@
 # BVK Scraper
 
-Typed Apify Actor that scrapes [Beogradski Voodovod i Kanalizacija](https://www.bvk.rs/kvarovi-na-mrezi/) outage announcements, normalizes the data, and optionally forwards the results to a Telegram chat.
+Typed Apify Actor that scrapes [Beogradski Voodovod i Kanalizacija](https://www.bvk.rs/kvarovi-na-mrezi/) outage announcements, normalizes the data, and forwards the results to a Telegram chat.
+
+How it works inside, and what it does not do: [docs/architecture.md](docs/architecture.md). Instructions for AI agents: [AGENTS.md](AGENTS.md).
 
 ## Key capabilities
 
 - Parse [Beogradski Voodovod i Kanalizacija](https://www.bvk.rs/kvarovi-na-mrezi/) HTML and emit structured outage records.
 - Extract street-level addresses from bullet lists, generate Google Maps `https://www.google.com/maps/place/...` links, and avoid duplicating plain text when links are shown.
 - Format HTML-safe Telegram messages with Serbian localization, trimming empty sections automatically.
-- Persist results to the Apify default dataset for further processing or download.
+- Push results to the default dataset of each Apify run. This is not a permanent archive, see [Storage](docs/architecture.md#storage).
 
 ## Requirements
 
-- Node.js 18 or newer (see `package.json` engines field).
+- Node.js 22 (the version used by the Docker image and CI).
 - npm (ships with Node) for dependency management.
 - [direnv](https://direnv.net/) (optional, recommended for auto-loading `.env`).
 
@@ -31,9 +33,9 @@ cp .env.example .env
 
 Update the placeholders:
 
-- `BVK_URL` – source page for outages (defaults to the official BVK outage page).
-- `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` – required only if you want Telegram notifications.
-- `TELEGRAM_DRY_RUN` – optional toggle (`true`/`false`) to disable Telegram delivery without removing credentials (defaults to `false`).
+- `BVK_URL` – source page for outages (required; `.env.example` has the official BVK outage page).
+- `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` – required whenever the page lists at least one outage, even in a dry run.
+- `TELEGRAM_DRY_RUN` – optional toggle (`true`/`false`) to print the message instead of sending it (defaults to `false`). Set it to `true` for local runs, otherwise the message goes to the real chat.
 
 2. **Enable automatic env loading with direnv (optional but handy)**
 
@@ -65,32 +67,40 @@ The committed `.envrc` uses `dotenv` so every time you `cd` into the repo, value
   npx apify run
   ```
 
-The actor fetches the configured URL, parses outages, sends the Telegram summary when enabled, and pushes structured items to `storage/datasets/default`.
+The actor fetches the configured URL, parses outages, sends the Telegram summary, and then pushes structured items to `storage/datasets/default`.
 
 ### Environment validation
 
-- Environment variables are validated via [Zod v4](https://zod.dev) (`src/env.ts`).
+- Environment variables are validated via [Zod v4](https://zod.dev) (`src/config/`).
 - `BVK_URL` is required and must be a non-empty string; the actor exits immediately if it is missing.
-- `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are optional but must be provided together. If only one is set, the validator throws with a descriptive error before any requests are made.
-- `TELEGRAM_DRY_RUN` must be either `true` or `false`. When `true`, the actor logs the parsed outages but skips talking to the Telegram API.
+- `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are checked only when there are outages to send, after the page has been fetched. If either is missing at that point, the run fails.
+- `TELEGRAM_DRY_RUN` must be either `true` or `false`. When `true`, the actor logs the message but skips talking to the Telegram API.
 
 ## Testing
 
 Unit tests use the Node.js test runner via `tsx`:
 
 ```bash
-npx tsx --test src/parse-page.test.ts src/telegram-message.test.ts src/telegram.test.ts
+npm test
 ```
+
+## Checks
+
+```bash
+npm run lint && npm run format:check && npm run typecheck && npm test
+```
+
+CI runs the same checks and the build on every pull request, and Claude reviews it. Mention `@claude` in an issue or a pull request comment to ask it for something.
 
 ## Output structure
 
 Each dataset item (`ParsePageResultItem`) contains:
 
-- `date`: Outage date (`Date | null`).
+- `date`: Outage date (`Date | null` in code, an ISO string in the dataset).
 - `title`: Announcement heading (string, may be empty).
-- `text`: Remaining descriptive text with address-only lines removed.
+- `text`: The announcement text without the heading. Address lines are still in it; only the Telegram message leaves them out.
 - `html`: Raw HTML snippet for reference.
-- `addresses`: Array of `{ label, url }`, where `url` is a Google Maps link derived from the label.
+- `addresses`: Array of `{ municipality, label, url }`, where `municipality` is one of the 17 Belgrade municipalities or `null`, and `url` is a Google Maps link derived from the label.
 
 Telegram messages follow this shape:
 
@@ -108,12 +118,16 @@ Više detalja ovde: ovde  (BVK source link)
 
 ```
 src/
-	main.ts             # Actor entry point
-	parse-page.ts       # HTML parsing and address extraction logic
-	telegram.ts         # Telegram configuration and delivery helpers
-	telegram-message.ts # HTML message formatter with address de-duplication
-examples/             # Sample HTML fixtures
-
-.actor/               # Actor metadata (input/output schema, dataset views)
-storage/              # Local Apify storage (created at runtime)
+  main.ts             # Actor entry point
+  fetch-page.ts       # Downloads the BVK page
+  parse-page.ts       # HTML parsing and address extraction
+  telegram-message.ts # HTML message formatter with address de-duplication
+  telegram.ts         # Telegram delivery
+  config/             # Environment variables and their validation
+docs/architecture.md  # How it works, storage, known limits
+examples/             # A saved BVK page, used by the parser tests
+.github/workflows/    # CI and Claude
+storage/              # Local Apify storage (created at runtime, not in git)
 ```
+
+The Actor metadata (`.actor/`) is not in the repository; `apify pull` brings it from Apify.

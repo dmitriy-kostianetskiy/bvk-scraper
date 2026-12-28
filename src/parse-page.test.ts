@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { parsePage } from './parse-page.js';
@@ -95,4 +96,26 @@ void test('parsePage handles multiple sections', () => {
   assert.ok(second.text.includes('Други блок садржаја.'));
   assert.equal(second.addresses.length, 0);
   assert.equal(first.addresses[0]?.municipality, 'Стари град');
+});
+
+void test('parsePage reads a saved BVK page', () => {
+  const html = readFileSync(
+    new URL('../examples/13.11.2025.html', import.meta.url),
+    'utf8',
+  );
+  const result = parsePage(html);
+
+  assert.equal(result.length, 1);
+
+  const [outage] = result;
+
+  assert.equal(outage.date?.toISOString(), '2025-11-13T00:00:00.000Z');
+  assert.equal(outage.title, 'До 22:00');
+  assert.equal(outage.addresses.length, 13);
+  assert.ok(outage.addresses.every(({ municipality }) => municipality));
+  // One list item is one municipality and may hold several addresses.
+  assert.equal(
+    outage.addresses[3]?.label,
+    'Палилула: Јастребачка 44, Братства и јединства 44 – Борча',
+  );
 });

@@ -4,7 +4,7 @@
   "type": "module",
   "author": "Dmitriy Kostianetskiy",
   "license": "MIT",
-  "description": "This is an example of an Apify Actor.",
+  "description": "Apify Actor that posts Belgrade water outages from bvk.rs to Telegram.",
   "engines": {
     "node": ">=18.0.0"
   },
@@ -31,6 +31,7 @@
     "start:prod": "node dist/main.js",
     "start:dev": "tsx src/main.ts",
     "build": "tsc",
+    "typecheck": "tsc --noEmit",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
     "format": "prettier --write .",
