@@ -58,7 +58,7 @@ There are two Actors with the same source, `bvk-prod` and `bvk-staging`, both ru
 
 The Actor metadata (`.actor/`), the schedule and the environment variables live only on Apify.
 
-GitHub Actions do not deploy. `ci.yml` runs the checks, `claude-code-review.yml` reviews every pull request that is not a draft and fails if Claude posted no summary for the last commit (a pull request that changes this workflow is not reviewed and only gets a warning), and `claude.yml` answers `@claude` mentions; the last two need the `CLAUDE_CODE_OAUTH_TOKEN` repository secret.
+GitHub Actions do not deploy. `ci.yml` runs the checks, `claude-code-review.yml` reviews every pull request that is not a draft and fails if Claude posted no summary for the last commit (a pull request that changes this workflow is not reviewed and only gets a warning), and `claude.yml` answers `@claude` mentions; `resolve-conflicts.yml` lets Claude resolve the conflicts that a push to `main` causes in open pull requests, using the shared workflow from [claude-workflows](https://github.com/dmitriy-kostianetskiy/claude-workflows) and the rules in [`.claude/merge-conflict-rules.md`](../.claude/merge-conflict-rules.md). The Claude workflows need the `CLAUDE_CODE_OAUTH_TOKEN` repository secret.
 
 ## Known limits
 

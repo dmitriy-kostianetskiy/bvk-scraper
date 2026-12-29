@@ -1,0 +1,23 @@
+name: Resolve merge conflicts
+
+on:
+  push:
+    branches: [main] # the default branch of this project
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number (empty = every conflicting pull request)
+        required: false
+
+jobs:
+  conflicts:
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: write
+      id-token: write
+    uses: dmitriy-kostianetskiy/claude-workflows/.github/workflows/resolve-conflicts.yml@main
+    with:
+      pr: ${{ inputs.pr }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

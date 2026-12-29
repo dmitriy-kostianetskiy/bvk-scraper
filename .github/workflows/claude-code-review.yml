@@ -36,6 +36,8 @@ jobs:
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Also review the merge commits that resolve-conflicts.yml pushes as claude[bot].
+          allowed_bots: ${{ github.actor == 'claude[bot]' && 'claude' || '' }}
           plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
           plugins: 'code-review@claude-code-plugins'
           # One line on purpose: everything after the command is its arguments.
