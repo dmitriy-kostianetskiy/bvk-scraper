@@ -12,12 +12,8 @@ on:
 
 jobs:
   claude-review:
-    # Optional: Filter by PR author
-    # if: |
-    #   github.event.pull_request.user.login == 'external-contributor' ||
-    #   github.event.pull_request.user.login == 'new-developer' ||
-    #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
-
+    # The plugin does not review drafts; ready_for_review starts it later.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -34,13 +30,27 @@ jobs:
       - name: Run Claude Code Review
         id: claude-review
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        env:
+          # The review runs in subagents. Keep them in the foreground, so that
+          # the session cannot end before they do.
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Also review the merge commits that resolve-conflicts.yml pushes as claude[bot].
           allowed_bots: ${{ github.actor == 'claude[bot]' && 'claude' || '' }}
           plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
           plugins: 'code-review@claude-code-plugins'
-          prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
+          # One line on purpose: everything after the command is its arguments.
+          prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }} Review commit ${{ github.event.pull_request.head.sha }} even if Claude has already commented on this pull request, but do not repeat earlier comments. When the review is finished, with or without issues, always post one summary with gh pr comment whose last line is exactly: Reviewed commit: ${{ github.event.pull_request.head.sha }}'
           claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
+
+      # The action succeeds even when nothing was reviewed.
+      - name: Check that the review was posted
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+          COMMENTS: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash .github/scripts/check-claude-review.sh
